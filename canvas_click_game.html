@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>🎄 Santa vs Grinch – Christmas Canvas Game</title>
+  <style>
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(#b30000, #0a7a3d);
+      color: white;
+    }
+    canvas {
+      border: 4px solid gold;
+      background: #fffaf0;
+      margin-top: 15px;
+    }
+    button {
+      margin: 6px;
+      padding: 10px 18px;
+      font-size: 15px;
+      cursor: pointer;
+      background: green;
+      color: white;
+      border: none;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+
+<h1>🎅 Santa vs Grinch 🎄</h1>
+<p>Click 🎁 ornaments to help Santa. Avoid the 😈 Grinch!</p>
+
+<canvas id="gameCanvas" width="420" height="420"></canvas>
+<div>
+  <button onclick="startGame()">Start Game</button>
+  <button onclick="toggleMusic()">🎶 Music</button>
+</div>
+
+<p id="level">⭐ Level: 1</p>
+<p id="score">🎁 Score: 0</p>
+<p id="high">🏆 High Score: 0</p>
+<p id="timer">⏰ Time: 30</p>
+
+<audio id="clickSound" src="https://cdn.pixabay.com/audio/2022/03/15/audio_8b0c6f7f6a.mp3"></audio>
+<audio id="badSound" src="https://cdn.pixabay.com/audio/2022/03/10/audio_8c1a0b8a6c.mp3"></audio>
+<audio id="endSound" src="https://cdn.pixabay.com/audio/2021/11/09/audio_50b7a8f2d4.mp3"></audio>
+<audio id="bgMusic" src="https://cdn.pixabay.com/audio/2022/12/20/audio_6f4a5dbb87.mp3" loop></audio>
+
+<script>
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const clickSound = document.getElementById("clickSound");
+  const badSound = document.getElementById("badSound");
+  const endSound = document.getElementById("endSound");
+  const bgMusic = document.getElementById("bgMusic");
+
+  let score = 0;
+  let level = 1;
+  let timeLeft = 30;
+  let speed = 1200;
+  let moveInterval, timerInterval;
+
+  let highScore = localStorage.getItem("christmasHigh") || 0;
+  document.getElementById("high").textContent = "🏆 High Score: " + highScore;
+
+  const ornament = { x: 200, y: 200, r: 20 };
+  const grinch = { x: 100, y: 100, r: 22 };
+  let snowflakes = [];
+
+  function drawSnow() {
+    snowflakes.forEach(f => {
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fillStyle = "white";
+      ctx.fill();
+      f.y += f.speed;
+      if (f.y > canvas.height) f.y = 0;
+    });
+  }
+
+  function drawOrnament() {
+    ctx.beginPath();
+    ctx.arc(ornament.x, ornament.y, ornament.r, 0, Math.PI * 2);
+    ctx.fillStyle = "red";
+    ctx.fill();
+    ctx.strokeStyle = "gold";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
+  function drawGrinch() {
+    ctx.beginPath();
+    ctx.arc(grinch.x, grinch.y, grinch.r, 0, Math.PI * 2);
+    ctx.fillStyle = "green";
+    ctx.fill();
+    ctx.strokeStyle = "black";
+    ctx.stroke();
+  }
+
+  function randomPos(obj) {
+    obj.x = Math.random() * (canvas.width - 60) + 30;
+    obj.y = Math.random() * (canvas.height - 60) + 30;
+  }
+
+  function redraw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawSnow();
+    drawOrnament();
+    if (level >= 2) drawGrinch();
+  }
+
+  function startMoving() {
+    clearInterval(moveInterval);
+    moveInterval = setInterval(() => {
+      randomPos(ornament);
+      if (level >= 2) randomPos(grinch);
+      redraw();
+    }, speed);
+  }
+
+  canvas.addEventListener("click", e => {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    const hit = (obj) => Math.hypot(mx - obj.x, my - obj.y) < obj.r;
+
+    if (hit(ornament)) {
+      score++;
+      clickSound.currentTime = 0;
+      clickSound.play();
+      if (score % 10 === 0) nextLevel();
+    } else if (level >= 2 && hit(grinch)) {
+      score = Math.max(0, score - 3);
+      badSound.play();
+    }
+
+    document.getElementById("score").textContent = "🎁 Score: " + score;
+    redraw();
+  });
+
+  function nextLevel() {
+    level++;
+    speed = Math.max(400, speed - 200);
+    timeLeft += 5;
+    document.getElementById("level").textContent = "⭐ Level: " + level;
+    startMoving();
+  }
+
+  function startGame() {
+    score = 0; level = 1; speed = 1200; timeLeft = 30;
+    document.getElementById("score").textContent = "🎁 Score: 0";
+    document.getElementById("level").textContent = "⭐ Level: 1";
+    document.getElementById("timer").textContent = "⏰ Time: 30";
+
+    snowflakes = Array.from({length: 40}, () => ({
+      x: Math.random()*canvas.width,
+      y: Math.random()*canvas.height,
+      r: Math.random()*2 + 1,
+      speed: Math.random()*1 + 0.5
+    }));
+
+    bgMusic.volume = 0.35;
+    bgMusic.play();
+
+    randomPos(ornament);
+    randomPos(grinch);
+    startMoving();
+
+    clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      timeLeft--;
+      document.getElementById("timer").textContent = "⏰ Time: " + timeLeft;
+      redraw();
+
+      if (timeLeft <= 0) {
+        clearInterval(timerInterval);
+        clearInterval(moveInterval);
+        bgMusic.pause();
+        endSound.play();
+        if (score > highScore) {
+          highScore = score;
+          localStorage.setItem("christmasHigh", score);
+          document.getElementById("high").textContent = "🏆 High Score: " + highScore;
+        }
+        alert(`🎄 Game Over! Level ${level} | Score ${score}`);
+      }
+    }, 1000);
+  }
+
+  function toggleMusic() {
+    bgMusic.paused ? bgMusic.play() : bgMusic.pause();
+  }
+</script>
+
+</body>
+</html>
